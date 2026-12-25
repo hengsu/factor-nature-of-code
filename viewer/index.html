@@ -27,6 +27,7 @@
   <button data-scene="flock">粒子と群れ</button>
   <button data-scene="random">ランダムネス</button>
   <button data-scene="oscillation">振動</button>
+  <button data-scene="verlet">物理（Verlet）</button>
 </div>
 <canvas id="view" width="960" height="540"></canvas>
 <script src="frames.js"></script>
@@ -46,6 +47,7 @@ const captions = {
   flock: "ベクトル・力・粒子系・群れ（boids）。計算は Factor、描画は Canvas。クリックで一時停止／再開。",
   random: "ランダムウォーク（左：一様、中央：ガウス、右：パーリン）と正規分布の点群。背景はパーリンノイズの場。",
   oscillation: "単振動（上）、波（中央）、振り子（左下）、ばね（右下）。",
+  verlet: "Verlet積分と距離拘束：布（左上）、吊り橋（右上）、軟体ブロブ（左下）、力指向クラスタ（右下）。",
 };
 
 // Perlin field as a faint background for the randomness scene.
@@ -186,10 +188,36 @@ function drawOscillation(frame) {
   ctx.fillRect(frame.spring[0] - 22, frame.spring[1] - 14, 44, 28);
 }
 
+
+const verletColors = ["#7fd4ff", "#ffd166", "#8be9c9", "#ff8fb2"];
+
+function drawVerlet(frame) {
+  clear();
+  frame.forEach((points, bodyIndex) => {
+    ctx.strokeStyle = verletColors[bodyIndex];
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [a, b] of window.NATURE_VERLET_LINKS[bodyIndex]) {
+      ctx.moveTo(points[a][0], points[a][1]);
+      ctx.lineTo(points[b][0], points[b][1]);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = verletColors[bodyIndex];
+    for (const p of points) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], bodyIndex === 3 ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
 const drawers = {
   flock: drawFlock,
   random: drawRandom,
   oscillation: drawOscillation,
+  verlet: drawVerlet,
 };
 
 function tick(now) {

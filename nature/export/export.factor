@@ -2,17 +2,18 @@
 ! See https://factorcode.org/license.txt for BSD license.
 USING: accessors arrays formatting io io.encodings.utf8 io.files
        kernel locals math math.order math.parser nature.oscillation
-       nature.random nature.sim nature.vec sequences ;
+       nature.random nature.sim nature.vec nature.verlet sequences ;
 IN: nature.export
 
-! Projection out of the model: three scenes of frames as JS globals
+! Projection out of the model: four scenes of frames as JS globals
 ! for the Canvas viewer. The viewer never computes physics; it
 ! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
-! oscillation (ch. 3).
+! oscillation (ch. 3), verlet (ch. 6).
 
 CONSTANT: frame-count 600
 CONSTANT: random-frame-count 360
 CONSTANT: oscillation-frame-count 480
+CONSTANT: verlet-frame-count 480
 CONSTANT: seed 42
 
 <PRIVATE
@@ -132,6 +133,38 @@ CONSTANT: seed 42
         (oscillation-frames)
     ] if ;
 
+! --- verlet scene (chapter 6) ---
+! Links are static: exported once. Frames carry positions only,
+! one array per body, in demo-bodies order.
+
+:: (link-json) ( c -- s )
+    "[" c a>> number>string "," c b>> number>string "]"
+    append append append append ;
+
+:: (body-links-json) ( b -- s )
+    "[" b constraints>> [ (link-json) ] map "," join "]"
+    append append ;
+
+: (verlet-links-json) ( -- s )
+    "[" seed demo-bodies [ (body-links-json) ] map "," join "]"
+    append append ;
+
+:: (body-frame-json) ( b -- s )
+    "[" b particles>> [ pos>> (vec-json) ] map "," join "]"
+    append append ;
+
+:: (verlet-frame-json) ( bodies -- s )
+    "[" bodies [ (body-frame-json) ] map "," join "]"
+    append append ;
+
+:: (verlet-frames) ( n frame bodies acc -- frames )
+    n 0 = [ acc ] [
+        bodies [ frame step-body ] map :> bodies'
+        n 1 - frame 1 + bodies'
+        acc bodies' (verlet-frame-json) suffix
+        (verlet-frames)
+    ] if ;
+
 PRIVATE>
 
 :: export-frames ( path -- )
@@ -140,6 +173,8 @@ PRIVATE>
         print
         "window.NATURE_NOISE=" write (noise-grid-json) write
         ";" print
+        "window.NATURE_VERLET_LINKS=" write
+        (verlet-links-json) write ";" print
         "window.NATURE_SCENES={flock:[" write
         frame-count seed simulate [ (flock-frame-json) ] map
         "," join write
@@ -150,5 +185,8 @@ PRIVATE>
         oscillation-frame-count 0 (initial-oscillators)
         (initial-pendulum) (initial-spring) { }
         (oscillation-frames) "," join write
+        "],verlet:[" write
+        verlet-frame-count 0 seed demo-bodies { }
+        (verlet-frames) "," join write
         "]};" print
     ] with-file-writer ;

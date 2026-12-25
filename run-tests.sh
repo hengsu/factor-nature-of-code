@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 FACTOR="${FACTOR:-$HOME/workspace/tools/factor/factor}"
-out="$("$FACTOR" -roots="$PWD" -e='USING: tools.test nature.vec nature.sim nature.random nature.oscillation ; "nature.vec" test "nature.sim" test "nature.random" test "nature.oscillation" test' 2>&1)"
+out="$("$FACTOR" -roots="$PWD" -e='USING: tools.test nature.vec nature.sim nature.random nature.oscillation nature.verlet ; "nature.vec" test "nature.sim" test "nature.random" test "nature.oscillation" test "nature.verlet" test' 2>&1)"
 printf '%s\n' "$out"
 count="$(printf '%s\n' "$out" | grep -c 'Unit Test:')"
 echo "Unit Test blocks: $count"

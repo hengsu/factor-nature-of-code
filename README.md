@@ -18,7 +18,10 @@
   - 粒子は重力と揺れる風を受け、寿命で消えます
   - boids は分離・整列・結合に加え、楕円軌道を動く目標を追います
   - 乱数は自前の線形合同法で、同じ種なら毎回同じ世界になります
-- フレーム書き出し: `nature/export`（3シーン、60fps相当）
+- 物理（第6章）: `nature/verlet`
+  - Verlet 積分と距離拘束で布・吊り橋・軟体ブロブ・力指向クラスタ
+  - Matter.js／Toxiclibs.js は使わず、剛体の回転・多角形衝突は対象外
+- フレーム書き出し: `nature/export`（4シーン、60fps相当）
 - 表示: `viewer/index.html`（Canvas、シーン切り替え、クリックで一時停止／再開）
 
 ## 見る
@@ -52,6 +55,7 @@ Factor 0.102 を想定しています。場所が違う場合は
 | `nature/vec/vec.factor` | 2次元ベクトル |
 | `nature/oscillation/oscillation.factor` | 単振動・波・振り子・ばね |
 | `nature/sim/sim.factor` | 粒子・boids・世界の一歩 |
+| `nature/verlet/verlet.factor` | Verlet 質点・距離拘束・円衝突・デモ物体 |
 | `nature/export/export.factor` | フレームデータを JS へ書き出す |
 | `viewer/index.html` | Canvas 表示 |
 | `viewer/frames.js` | 生成済みフレームデータ |
