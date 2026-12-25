@@ -1,22 +1,24 @@
 ! Copyright (C) 2026 HengSu Kim.
 ! See https://factorcode.org/license.txt for BSD license.
 USING: accessors arrays formatting io io.encodings.utf8 io.files
-       io.pathnames kernel locals math math.order math.parser
-       nature.oscillation
-       nature.cellular nature.random nature.sim nature.vec
+       io.pathnames kernel locals math math.constants math.order
+       math.parser nature.cellular nature.fractal
+       nature.oscillation nature.random nature.sim nature.vec
        nature.verlet sequences ;
 IN: nature.export
 
 ! Projection out of the model: four scenes of frames as JS globals
 ! for the Canvas viewer. The viewer never computes physics; it
 ! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
-! oscillation (ch. 3), verlet (ch. 6), cellular (ch. 7).
+! oscillation (ch. 3), verlet (ch. 6), cellular (ch. 7),
+! fractal (ch. 8).
 
 CONSTANT: frame-count 600
 CONSTANT: random-frame-count 360
 CONSTANT: oscillation-frame-count 480
 CONSTANT: verlet-frame-count 480
 CONSTANT: cellular-frame-count 540
+CONSTANT: fractal-frame-count 540
 CONSTANT: elementary-width 160
 CONSTANT: elementary-generations 180
 CONSTANT: life-width 80
@@ -205,6 +207,78 @@ CONSTANT: seed 42
     ",\"l\":" frame 2 /i number>string "}"
     append append append append append append ;
 
+! --- fractal scene (chapter 8) ---
+! Segment sets per depth are static data; frames carry only
+! progress 0..1 and the viewer picks each panel's depth.
+! Six panels: circles, Cantor, Koch curve, trees,
+! L-system plant, Koch snowflake.
+
+:: (segment-json) ( seg -- s )
+    "[" seg a>> x>> (num) "," seg a>> y>> (num) ","
+    seg b>> x>> (num) "," seg b>> y>> (num) "]"
+    append append append append append append append append ;
+
+:: (segments-json) ( segments -- s )
+    "[" segments [ (segment-json) ] map "," join "]"
+    append append ;
+
+:: (circle-json) ( c -- s )
+    "[" c first x>> (num) "," c first y>> (num) ","
+    c second (num) "]"
+    append append append append append append ;
+
+:: (circles-stage-json) ( depth -- s )
+    "[" 160.0 135.0 <vec> 90.0 depth recursive-circles
+    [ (circle-json) ] map "," join "]" append append ;
+
+:: (cantor-stage-json) ( depth -- s )
+    "[" depth 1 + <iota>
+    [ :> d 350.0 d 28.0 * 45.0 + 260.0 d
+      cantor-row (segments-json) ]
+    map "," join "]" append append ;
+
+:: (koch-stage-json) ( depth -- s )
+    660.0 160.0 <vec> 920.0 160.0 <vec> <segment>
+    depth koch-curve (segments-json) ;
+
+:: (tree-stage-json) ( depth -- s )
+    "{\"d\":" 85.0 520.0 <vec> pi neg 2.0 / 62.0 depth
+    0.34 0.68 tree (segments-json)
+    ",\"s\":" 225.0 520.0 <vec> pi neg 2.0 / 52.0 depth
+    seed stochastic-tree (segments-json) "}"
+    append append append append ;
+
+: (plant-rules) ( -- rules )
+    { { CHAR: X "F+[[X]-X]-F[-FX]+X" } { CHAR: F "FF" } } ;
+
+:: (lsystem-stage-json) ( generation -- s )
+    "X" (plant-rules) generation l-expand
+    480.0 528.0 <vec> pi neg 2.0 / 1.5 0.44 l-segments
+    (segments-json) ;
+
+:: (snowflake-stage-json) ( depth -- s )
+    800.0 405.0 <vec> 105.0 depth koch-snowflake
+    (segments-json) ;
+
+:: (stages-json) ( count quot -- s )
+    "[" count <iota> quot map "," join "]" append append ;
+    inline
+
+: (fractal-json) ( -- s )
+    "{\"circles\":" 8 [ (circles-stage-json) ] (stages-json)
+    ",\"cantor\":" 8 [ (cantor-stage-json) ] (stages-json)
+    ",\"koch\":" 6 [ (koch-stage-json) ] (stages-json)
+    ",\"tree\":" 10 [ (tree-stage-json) ] (stages-json)
+    ",\"lsystem\":" 7 [ (lsystem-stage-json) ] (stages-json)
+    ",\"snowflake\":" 6 [ (snowflake-stage-json) ] (stages-json)
+    "}" append append append append append append
+    append append append append append append ;
+
+! Progress rises for 420 frames, then holds full depth.
+:: (fractal-frame-json) ( frame -- s )
+    frame 420.0 / 1.0 min "%.3f" sprintf ;
+
+
 PRIVATE>
 
 ! Frame data is split per scene (flock in two halves) so no
@@ -257,4 +331,11 @@ PRIVATE>
         "window.NATURE_SCENES.cellular=[" write
         cellular-frame-count <iota>
         [ (cellular-frame-json) ] map "," join write "];" print
+    ] (write-js)
+    dir "frames-fractal.js" [
+        "window.NATURE_FRACTAL=" write (fractal-json) write
+        ";" print
+        "window.NATURE_SCENES.fractal=[" write
+        fractal-frame-count <iota>
+        [ (fractal-frame-json) ] map "," join write "];" print
     ] (write-js) ;

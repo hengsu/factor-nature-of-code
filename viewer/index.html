@@ -29,6 +29,7 @@
   <button data-scene="oscillation">振動</button>
   <button data-scene="verlet">物理（Verlet）</button>
   <button data-scene="cellular">セル・オートマトン</button>
+  <button data-scene="fractal">フラクタル</button>
 </div>
 <canvas id="view" width="960" height="540"></canvas>
 <script src="frames-meta.js"></script>
@@ -38,6 +39,7 @@
 <script src="frames-oscillation.js"></script>
 <script src="frames-verlet.js"></script>
 <script src="frames-cellular.js"></script>
+<script src="frames-fractal.js"></script>
 <script>
 "use strict";
 const scenes = window.NATURE_SCENES;
@@ -56,6 +58,7 @@ const captions = {
   oscillation: "単振動（上）、波（中央）、振り子（左下）、ばね（右下）。",
   verlet: "Verlet積分と距離拘束：布（左上）、吊り橋（右上）、軟体ブロブ（左下）、力指向クラスタ（右下）。",
   cellular: "左：基本セル・オートマトン（ルール30→90→110、1セルから成長）。右：ライフゲーム（トーラス状、端は反対側へつながる）。",
+  fractal: "再帰円・カントール集合・コッホ曲線（上）、樹木（決定論／確率的）・L-systemの植物・コッホ雪片（下）。深さが増えていきます。",
 };
 
 // Perlin field as a faint background for the randomness scene.
@@ -253,12 +256,66 @@ function drawCellular(frame) {
   ctx.fillText("Life", 490, 20);
 }
 
+
+function drawSegments(segments, color, width) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  for (const s of segments) {
+    ctx.moveTo(s[0], s[1]);
+    ctx.lineTo(s[2], s[3]);
+  }
+  ctx.stroke();
+}
+
+function stageOf(stages, progress) {
+  return stages[Math.min(stages.length - 1,
+    Math.floor(progress * stages.length))];
+}
+
+function drawFractal(progress) {
+  clear();
+  const data = window.NATURE_FRACTAL;
+  ctx.strokeStyle = "#33415e";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(320, 0); ctx.lineTo(320, meta.height);
+  ctx.moveTo(640, 0); ctx.lineTo(640, meta.height);
+  ctx.moveTo(0, 270); ctx.lineTo(meta.width, 270);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(127,212,255,0.65)";
+  for (const c of stageOf(data.circles, progress)) {
+    ctx.beginPath();
+    ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (const row of stageOf(data.cantor, progress)) {
+    drawSegments(row, "#ffd166", 5);
+  }
+  drawSegments(stageOf(data.koch, progress), "#8be9c9", 1.6);
+  const tree = stageOf(data.tree, progress);
+  drawSegments(tree.d, "#7fd4ff", 1.2);
+  drawSegments(tree.s, "#ff8fb2", 1.2);
+  drawSegments(stageOf(data.lsystem, progress), "#8be9c9", 1.1);
+  drawSegments(stageOf(data.snowflake, progress), "#cfe3ff", 1.4);
+  ctx.fillStyle = "#93a3bb";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  const labels = [
+    ["再帰円", 12, 22], ["カントール集合", 332, 22],
+    ["コッホ曲線", 652, 22], ["樹木", 12, 292],
+    ["L-system", 332, 292], ["コッホ雪片", 652, 292],
+  ];
+  for (const [text, x, y] of labels) ctx.fillText(text, x, y);
+}
+
 const drawers = {
   flock: drawFlock,
   random: drawRandom,
   oscillation: drawOscillation,
   verlet: drawVerlet,
   cellular: drawCellular,
+  fractal: drawFractal,
 };
 
 function tick(now) {
