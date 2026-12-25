@@ -25,7 +25,10 @@
   - 基本CA（Wolfram ルール30/90/110）とトーラス状ライフゲーム、確率的変種
 - フラクタル（第8章）: `nature/fractal`
   - 再帰円、カントール集合、コッホ曲線・雪片、樹木（決定論／確率的）、L-system
-- フレーム書き出し: `nature/export`（6シーン、60fps相当）
+- 進化的計算（第9章）: `nature/evolution`
+  - 選択・交叉・突然変異・エリート保存の核、文字列進化、スマートロケット
+  - 対話的選択は対象外（適応度は数式のみ）
+- フレーム書き出し: `nature/export`（7シーン、60fps相当）
 - 表示: `viewer/index.html`（Canvas、シーン切り替え、クリックで一時停止／再開）
 
 ## 見る
@@ -62,6 +65,7 @@ Factor 0.102 を想定しています。場所が違う場合は
 | `nature/verlet/verlet.factor` | Verlet 質点・距離拘束・円衝突・デモ物体 |
 | `nature/cellular/cellular.factor` | 基本CA・ライフゲーム・確率的変種・16進書き出し |
 | `nature/fractal/fractal.factor` | 再帰・カントール集合・コッホ・樹木・L-system |
+| `nature/evolution/evolution.factor` | 遺伝的アルゴリズム・文字列進化・スマートロケット |
 | `nature/export/export.factor` | フレームデータを JS へ書き出す |
 | `viewer/index.html` | Canvas 表示 |
 | `viewer/frames-*.js` | 生成済みフレームデータ（シーンごとに分割） |

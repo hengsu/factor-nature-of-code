@@ -2,7 +2,7 @@
 ! See https://factorcode.org/license.txt for BSD license.
 USING: accessors arrays formatting io io.encodings.utf8 io.files
        io.pathnames kernel locals math math.constants math.order
-       math.parser nature.cellular nature.fractal
+       math.parser nature.cellular nature.evolution nature.fractal
        nature.oscillation nature.random nature.sim nature.vec
        nature.verlet sequences ;
 IN: nature.export
@@ -11,7 +11,7 @@ IN: nature.export
 ! for the Canvas viewer. The viewer never computes physics; it
 ! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
 ! oscillation (ch. 3), verlet (ch. 6), cellular (ch. 7),
-! fractal (ch. 8).
+! fractal (ch. 8), evolution (ch. 9).
 
 CONSTANT: frame-count 600
 CONSTANT: random-frame-count 360
@@ -19,6 +19,11 @@ CONSTANT: oscillation-frame-count 480
 CONSTANT: verlet-frame-count 480
 CONSTANT: cellular-frame-count 540
 CONSTANT: fractal-frame-count 540
+CONSTANT: rocket-generations 30
+CONSTANT: rocket-population 40
+CONSTANT: rocket-lifespan 160
+CONSTANT: string-generations 160
+CONSTANT: string-population 150
 CONSTANT: elementary-width 160
 CONSTANT: elementary-generations 180
 CONSTANT: life-width 80
@@ -279,6 +284,45 @@ CONSTANT: seed 42
     frame 420.0 / 1.0 min "%.3f" sprintf ;
 
 
+! --- evolution scene (chapter 9) ---
+! Generation histories are static data: rocket paths per
+! generation plus the string evolution records. Frames only
+! say which generation and step to show.
+
+:: (path-json) ( path -- s )
+    "[" path [ (vec-json) ] map "," join "]" append append ;
+
+:: (rocket-generation-json) ( g -- s )
+    "{\"best\":" g best>> "%.2f" sprintf
+    ",\"avg\":" g average>> "%.2f" sprintf
+    ",\"completed\":" g completed>> number>string
+    ",\"paths\":[" g paths>> [ (path-json) ] map "," join
+    "]}" append append append append append append append
+    append ;
+
+:: (string-record-json) ( r -- s )
+    "{\"best\":\"" r best>> "\",\"fitness\":"
+    r fitness>> "%.3f" sprintf ",\"avg\":"
+    r average>> "%.3f" sprintf "}"
+    append append append append append append ;
+
+: (evolution-json) ( -- s )
+    "{\"target\":[320,48],\"start\":[320,392],"
+    "\"obstacle\":[140,206,360,20],\"generations\":["
+    append
+    rocket-generations rocket-population rocket-lifespan
+    seed evolve-rockets
+    [ (rocket-generation-json) ] map "," join append
+    "],\"strings\":[" append
+    string-generations string-population seed evolve-string
+    [ (string-record-json) ] map "," join append
+    "]}" append ;
+
+:: (evolution-frame-json) ( frame -- s )
+    "{\"g\":" frame 41 /i number>string
+    ",\"s\":" frame 41 mod number>string "}"
+    append append append append ;
+
 PRIVATE>
 
 ! Frame data is split per scene (flock in two halves) so no
@@ -331,6 +375,14 @@ PRIVATE>
         "window.NATURE_SCENES.cellular=[" write
         cellular-frame-count <iota>
         [ (cellular-frame-json) ] map "," join write "];" print
+    ] (write-js)
+    dir "frames-evolution.js" [
+        "window.NATURE_EVOLUTION=" write (evolution-json)
+        write ";" print
+        "window.NATURE_SCENES.evolution=[" write
+        rocket-generations 41 *
+        <iota> [ (evolution-frame-json) ] map "," join
+        write "];" print
     ] (write-js)
     dir "frames-fractal.js" [
         "window.NATURE_FRACTAL=" write (fractal-json) write

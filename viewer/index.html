@@ -30,6 +30,7 @@
   <button data-scene="verlet">物理（Verlet）</button>
   <button data-scene="cellular">セル・オートマトン</button>
   <button data-scene="fractal">フラクタル</button>
+  <button data-scene="evolution">進化的計算</button>
 </div>
 <canvas id="view" width="960" height="540"></canvas>
 <script src="frames-meta.js"></script>
@@ -40,6 +41,7 @@
 <script src="frames-verlet.js"></script>
 <script src="frames-cellular.js"></script>
 <script src="frames-fractal.js"></script>
+<script src="frames-evolution.js"></script>
 <script>
 "use strict";
 const scenes = window.NATURE_SCENES;
@@ -59,6 +61,7 @@ const captions = {
   verlet: "Verlet積分と距離拘束：布（左上）、吊り橋（右上）、軟体ブロブ（左下）、力指向クラスタ（右下）。",
   cellular: "左：基本セル・オートマトン（ルール30→90→110、1セルから成長）。右：ライフゲーム（トーラス状、端は反対側へつながる）。",
   fractal: "再帰円・カントール集合・コッホ曲線（上）、樹木（決定論／確率的）・L-systemの植物・コッホ雪片（下）。深さが増えていきます。",
+  evolution: "スマートロケット（左、障害物を避けて目標へ）と、適応度曲線・文字列の進化（右）。世代が進むごとに上手くなります。",
 };
 
 // Perlin field as a faint background for the randomness scene.
@@ -309,6 +312,103 @@ function drawFractal(progress) {
   for (const [text, x, y] of labels) ctx.fillText(text, x, y);
 }
 
+function drawEvolution(frame) {
+  clear();
+  const data = window.NATURE_EVOLUTION;
+  const gen = data.generations[frame.g];
+  // Rocket arena (left 640x420).
+  ctx.strokeStyle = "#33415e";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(4, 4, 632, 412);
+  ctx.fillStyle = "#46536e";
+  const ob = data.obstacle;
+  ctx.fillRect(ob[0], ob[1], ob[2], ob[3]);
+  ctx.strokeStyle = "#8be9c9";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(data.target[0], data.target[1], 16, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#8be9c9";
+  ctx.beginPath();
+  ctx.arc(data.target[0], data.target[1], 4, 0, Math.PI * 2);
+  ctx.fill();
+  for (const path of gen.paths) {
+    ctx.strokeStyle = "rgba(127,212,255,0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= frame.s; i++) {
+      if (i === 0) ctx.moveTo(path[i][0], path[i][1]);
+      else ctx.lineTo(path[i][0], path[i][1]);
+    }
+    ctx.stroke();
+    const head = path[frame.s];
+    const prev = path[Math.max(0, frame.s - 1)];
+    const angle = Math.atan2(head[1] - prev[1], head[0] - prev[0]);
+    ctx.save();
+    ctx.translate(head[0], head[1]);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#cfe3ff";
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-5, 3.5);
+    ctx.lineTo(-5, -3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = "#dfe6f2";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(
+    "世代 " + (frame.g + 1) + " / " + data.generations.length +
+    "　到達 " + gen.completed + " / " + gen.paths.length,
+    12, 438);
+  // Fitness curve (right panel).
+  const gx = 664, gy = 36, gw = 272, gh = 170;
+  const maxFit = Math.max(...data.generations.map((g) => g.best));
+  ctx.strokeStyle = "#33415e";
+  ctx.strokeRect(gx, gy, gw, gh);
+  const curve = (key, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= frame.g; i++) {
+      const x = gx + gw * i / (data.generations.length - 1);
+      const y = gy + gh - gh * data.generations[i][key] / maxFit;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  };
+  curve("best", "#ffd166");
+  curve("avg", "#7fd4ff");
+  ctx.fillStyle = "#93a3bb";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText("適応度（黄：最良、青：平均）", gx, gy - 10);
+  ctx.fillText("最良 " + gen.best.toFixed(1) +
+    "　平均 " + gen.avg.toFixed(1), gx, gy + gh + 20);
+  // Evolving string, mapped onto the same progress.
+  const si = Math.min(data.strings.length - 1, Math.floor(
+    frame.g / (data.generations.length - 1) *
+    (data.strings.length - 1)));
+  const rec = data.strings[si];
+  ctx.fillStyle = "#93a3bb";
+  ctx.fillText("文字列の進化（第" + (si + 1) + "世代）", gx, 286);
+  ctx.fillStyle = "#dfe6f2";
+  ctx.font = "20px ui-monospace, monospace";
+  ctx.fillText(rec.best, gx, 318);
+  ctx.fillStyle = "#93a3bb";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText("目標: to be or not to be", gx, 344);
+  ctx.fillText("適応度 " + rec.fitness.toFixed(3) +
+    "　平均 " + rec.avg.toFixed(3), gx, 368);
+  ctx.strokeStyle = "#33415e";
+  ctx.beginPath();
+  ctx.moveTo(648, 0);
+  ctx.lineTo(648, 420);
+  ctx.stroke();
+}
+
 const drawers = {
   flock: drawFlock,
   random: drawRandom,
@@ -316,6 +416,7 @@ const drawers = {
   verlet: drawVerlet,
   cellular: drawCellular,
   fractal: drawFractal,
+  evolution: drawEvolution,
 };
 
 function tick(now) {
