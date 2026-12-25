@@ -1,0 +1,56 @@
+# Nature of Code in Factor
+
+『The Nature of Code』の振る舞いを Factor で再現する試作です。
+計算モデルと表示を分け、Factor がシミュレーションを回して
+フレームデータを書き出し、Canvas が描くだけにしています。
+
+## 現在の試作
+
+- ベクトル（第1章）: `nature/vec`
+- 力・粒子系（第2・4章）と群れ boids（第5章）: `nature/sim`
+  - 粒子は重力と揺れる風を受け、寿命で消えます
+  - boids は分離・整列・結合に加え、楕円軌道を動く目標を追います
+  - 乱数は自前の線形合同法で、同じ種なら毎回同じ世界になります
+- フレーム書き出し: `nature/export`（600フレーム、60fps相当）
+- 表示: `viewer/index.html`（Canvas、クリックで一時停止／再開）
+
+## 見る
+
+`viewer/index.html` をブラウザで開くだけです。
+`viewer/frames.js` は生成済みのものを同梱しています。
+
+## テスト
+
+```sh
+./run-tests.sh
+```
+
+Factor 0.102 を想定しています。場所が違う場合は
+`FACTOR=/path/to/factor ./run-tests.sh` のように指定してください。
+
+## フレームデータの再生成
+
+```sh
+./generate.sh
+```
+
+`viewer/frames.js` が書き直されます。種やフレーム数は
+`nature/export/export.factor` の `seed` / `frame-count` で変えられます。
+
+## 構成
+
+| パス | 内容 |
+|---|---|
+| `nature/vec/vec.factor` | 2次元ベクトル |
+| `nature/sim/sim.factor` | 粒子・boids・世界の一歩 |
+| `nature/export/export.factor` | フレームデータを JS へ書き出す |
+| `viewer/index.html` | Canvas 表示 |
+| `viewer/frames.js` | 生成済みフレームデータ |
+
+## ライセンスと出典
+
+MIT License（`LICENSE`）。
+
+本リポジトリは Daniel Shiffman『The Nature of Code』で扱われる
+振る舞いを題材にした独自実装です。書籍本文や p5.js のサンプルコードを
+収録・翻訳したものではなく、公式プロジェクトでもありません。
