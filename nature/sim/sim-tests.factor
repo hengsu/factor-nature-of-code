@@ -29,3 +29,22 @@ IN: nature.sim.tests
     30 42 simulate last boids>> first pos>> y>> =
 ] unit-test
 { 600 } [ 600 42 simulate length ] unit-test
+! Default cohesion weight reproduces the original scene exactly.
+{ t } [
+    60 42 simulate last boids>> first pos>> x>>
+    60 42 default-cohesion-weight simulate-with-cohesion
+    last boids>> first pos>> x>> =
+] unit-test
+! A different cohesion weight changes the flock, same seed.
+{ t } [
+    60 42 0.2 simulate-with-cohesion last boids>> first pos>> x>>
+    60 42 2.4 simulate-with-cohesion last boids>> first pos>> x>> =
+    not
+] unit-test
+! Stronger gravity carries particles lower on average.
+{ t } [
+    90 42 2.0 simulate-with-gravity last particles>>
+    [ pos>> y>> ] map sum
+    90 42 0.4 simulate-with-gravity last particles>>
+    [ pos>> y>> ] map sum >
+] unit-test

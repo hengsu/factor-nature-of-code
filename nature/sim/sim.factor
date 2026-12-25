@@ -1,6 +1,7 @@
 ! Copyright (C) 2026 HengSu Kim.
 ! See https://factorcode.org/license.txt for BSD license.
-USING: accessors kernel math math.constants math.functions nature.vec sequences ;
+USING: accessors kernel math math.constants math.functions namespaces
+       nature.vec sequences ;
 IN: nature.sim
 
 ! Deterministic simulation model: particles under forces (chapters 2, 4)
@@ -14,6 +15,13 @@ CONSTANT: max-speed 3.2
 CONSTANT: max-force 0.06
 CONSTANT: neighbor-radius 70.0
 CONSTANT: separation-radius 30.0
+
+! Parameters a viewer slider can vary. Defaults reproduce the
+! original scene exactly; simulate-with-* bind them per run.
+SYMBOL: cohesion-weight
+SYMBOL: gravity-scale
+CONSTANT: default-cohesion-weight 0.6
+CONSTANT: default-gravity-scale 1.0
 
 TUPLE: particle pos vel life max-life ;
 : <particle> ( pos vel life max-life -- p ) particle boa ;
@@ -69,7 +77,8 @@ DEFER: step-world
 
 ! Wind sways slowly; gravity pulls down. Force accumulation, chapter 2.
 :: (particle-force) ( frame -- f )
-    frame 45.0 / sin 0.012 * 0.045 <vec> ;
+    frame 45.0 / sin 0.012 *
+    0.045 gravity-scale get default-gravity-scale or * <vec> ;
 
 :: (step-particle) ( p frame -- p' )
     p vel>> frame (particle-force) v+ :> vel
@@ -104,7 +113,8 @@ DEFER: step-world
     self close (separation) self vel>> (steer) 1.6 v* :> sep
     near [ vel>> ] map (avg-vec) self vel>> (steer) 0.8 v* :> ali
     near [ pos>> ] map (avg-vec) self pos>> v-
-    self vel>> (steer) 0.6 v* :> coh
+    self vel>> (steer)
+    cohesion-weight get default-cohesion-weight or v* :> coh
     frame target-at self pos>> v-
     self vel>> (steer) 0.9 v* :> seek
     sep ali v+ coh v+ seek v+ ;
@@ -151,3 +161,11 @@ PRIVATE>
 ! n successive worlds starting from the seeded initial world.
 :: simulate ( n seed -- worlds )
     n seed initial-world { } (simulate) ;
+
+! Same seed and initial conditions, one parameter changed:
+! precomputed variants a viewer slider can switch between.
+:: simulate-with-cohesion ( n seed weight -- worlds )
+    weight cohesion-weight [ n seed simulate ] with-variable ;
+
+:: simulate-with-gravity ( n seed scale -- worlds )
+    scale gravity-scale [ n seed simulate ] with-variable ;

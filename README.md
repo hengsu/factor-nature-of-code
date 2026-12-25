@@ -61,6 +61,11 @@ Factor 0.102 を想定しています。場所が違う場合は
 `viewer/frames-*.js` が書き直されます。種やフレーム数は
 `nature/export/export.factor` の定数で変えられます。
 
+`viewer/variants/` には、スライダーで切り替えるための
+パラメーター変種（凝集の重み5段階・重力の倍率3段階）が
+入っています。同じ種・初期条件で Factor が事前計算したもので、
+一覧は `viewer/variants/manifest.json` です。
+
 ## 構成
 
 | パス | 内容 |
@@ -78,6 +83,7 @@ Factor 0.102 を想定しています。場所が違う場合は
 | `nature/export/export.factor` | フレームデータを JS へ書き出す |
 | `viewer/index.html` | Canvas 表示 |
 | `viewer/frames-*.js` | 生成済みフレームデータ（シーンごとに分割） |
+| `viewer/variants/` | パラメーター変種データと `manifest.json` |
 
 ## ライセンスと出典
 

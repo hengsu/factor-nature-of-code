@@ -1,6 +1,7 @@
 ! Copyright (C) 2026 HengSu Kim.
 ! See https://factorcode.org/license.txt for BSD license.
-USING: accessors arrays formatting io io.encodings.utf8 io.files
+USING: accessors arrays formatting grouping io io.directories
+       io.encodings.utf8 io.files
        io.pathnames kernel locals math math.constants math.order
        math.parser nature.cellular nature.evolution nature.fractal
        nature.neural nature.neuroevolution nature.oscillation nature.random nature.sim
@@ -42,6 +43,8 @@ CONSTANT: steering-generations 20
 CONSTANT: steering-population 40
 CONSTANT: steering-lifespan 160
 CONSTANT: seed 42
+CONSTANT: variant-flock-frames 300
+CONSTANT: variant-particle-frames 180
 
 <PRIVATE
 
@@ -67,6 +70,86 @@ CONSTANT: seed 42
     ",\"p\":[" world particles>> [ (particle-json) ] map "," join
     "],\"b\":[" world boids>> [ (boid-json) ] map "," join "]}"
     append append append append append append ;
+
+! --- parameter variants for a viewer slider ---
+! Same seed and initial conditions; one parameter changes.
+! Boids only / particles only, so each file stays small.
+
+:: (variant-boids-frame) ( world -- s )
+    "{\"t\":" world frame>> target-at (vec-json)
+    ",\"b\":[" world boids>> [ (boid-json) ] map "," join "]}"
+    append append append append ;
+
+! Every other particle: half the points, same motion.
+:: (variant-particles-frame) ( world -- s )
+    "{\"p\":["
+    world particles>> 2 group [ first (particle-json) ] map
+    "," join "]}" append append ;
+
+! { value label file key }
+: (cohesion-variants) ( -- seq )
+    {
+        { 0.2 "0.2（弱い）" "flock-cohesion-0.2.js"
+          "flock-cohesion-0.2" }
+        { 0.6 "0.6（既定）" "flock-cohesion-0.6.js"
+          "flock-cohesion-0.6" }
+        { 1.0 "1.0" "flock-cohesion-1.0.js"
+          "flock-cohesion-1.0" }
+        { 1.6 "1.6（強い）" "flock-cohesion-1.6.js"
+          "flock-cohesion-1.6" }
+        { 2.4 "2.4（とても強い）" "flock-cohesion-2.4.js"
+          "flock-cohesion-2.4" }
+    } ;
+
+: (gravity-variants) ( -- seq )
+    {
+        { 0.4 "0.4倍（弱い）" "particles-gravity-0.4.js"
+          "particles-gravity-0.4" }
+        { 1.0 "1.0倍（既定）" "particles-gravity-1.0.js"
+          "particles-gravity-1.0" }
+        { 2.0 "2.0倍（強い）" "particles-gravity-2.0.js"
+          "particles-gravity-2.0" }
+    } ;
+
+:: (variant-entry-json) ( spec frames -- s )
+    "{\"value\":" spec first "%.1f" sprintf
+    ",\"labelJa\":\"" spec second
+    "\",\"file\":\"" spec third
+    "\",\"key\":\"" spec fourth
+    "\",\"frames\":" frames number>string "}"
+    append append append append append append append
+    append append append ;
+
+:: (variant-group-json) ( id chapter parameter label description
+                          fixed specs frames -- s )
+    "{\"id\":\"" id "\",\"chapter\":" chapter number>string
+    ",\"parameter\":\"" parameter
+    "\",\"labelJa\":\"" label
+    "\",\"descriptionJa\":\"" description
+    "\",\"fixed\":" fixed
+    ",\"variants\":["
+    specs [ frames (variant-entry-json) ] map "," join "]}"
+    append append append append append append append
+    append append append append append append append ;
+
+: (manifest-json) ( -- s )
+    "{\"version\":1,\"seed\":42,"
+    "\"world\":{\"width\":960,\"height\":540,\"fps\":60},"
+    "\"global\":\"window.NATURE_VARIANTS\","
+    "\"groups\":["
+    "flock-cohesion" 5 "cohesion" "凝集の重み"
+    "群れが中心へ集まろうとする強さ。分離・整列・追跡は固定。"
+    "{\"separation\":1.6,\"alignment\":0.8,\"seek\":0.9}"
+    (cohesion-variants) variant-flock-frames
+    (variant-group-json)
+    ","
+    "particles-gravity" 2 "gravityScale" "重力の倍率"
+    "粒子にかかる重力の強さ。風は固定。粒子は1つおきに収録。"
+    "{\"wind\":true}"
+    (gravity-variants) variant-particle-frames
+    (variant-group-json)
+    "]}"
+    append append append append append append append ;
 
 ! --- randomness scene (chapter 0) ---
 
@@ -499,3 +582,34 @@ PRIVATE>
         fractal-frame-count <iota>
         [ (fractal-frame-json) ] map "," join write "];" print
     ] (write-js) ;
+
+! Parameter variants under dir (viewer/variants): one JS file
+! per setting plus manifest.json for the slider. Each file
+! registers window.NATURE_VARIANTS[key] = [frames...].
+:: export-variants ( dir -- )
+    dir make-directories
+    (cohesion-variants) [| spec |
+        dir spec third [
+            "window.NATURE_VARIANTS=window.NATURE_VARIANTS||{};"
+            print
+            "window.NATURE_VARIANTS[\"" write spec fourth write
+            "\"]=[" write
+            variant-flock-frames seed spec first
+            simulate-with-cohesion
+            [ (variant-boids-frame) ] map "," join write
+            "];" print
+        ] (write-js)
+    ] each
+    (gravity-variants) [| spec |
+        dir spec third [
+            "window.NATURE_VARIANTS=window.NATURE_VARIANTS||{};"
+            print
+            "window.NATURE_VARIANTS[\"" write spec fourth write
+            "\"]=[" write
+            variant-particle-frames seed spec first
+            simulate-with-gravity
+            [ (variant-particles-frame) ] map "," join write
+            "];" print
+        ] (write-js)
+    ] each
+    dir "manifest.json" [ (manifest-json) print ] (write-js) ;
