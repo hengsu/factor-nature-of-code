@@ -1,13 +1,18 @@
 ! Copyright (C) 2026 HengSu Kim.
 ! See https://factorcode.org/license.txt for BSD license.
-USING: accessors formatting io io.encodings.utf8 io.files kernel
-       math nature.sim nature.vec sequences ;
+USING: accessors arrays formatting io io.encodings.utf8 io.files
+       kernel locals math math.order math.parser nature.oscillation
+       nature.random nature.sim nature.vec sequences ;
 IN: nature.export
 
-! Projection out of the model: frames as a JS global for the Canvas
-! viewer. The viewer never computes physics; it only draws.
+! Projection out of the model: three scenes of frames as JS globals
+! for the Canvas viewer. The viewer never computes physics; it
+! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
+! oscillation (ch. 3).
 
 CONSTANT: frame-count 600
+CONSTANT: random-frame-count 360
+CONSTANT: oscillation-frame-count 480
 CONSTANT: seed 42
 
 <PRIVATE
@@ -29,11 +34,103 @@ CONSTANT: seed 42
     b vel>> x>> (vel) "," b vel>> y>> (vel) "]"
     append append append append append append append append ;
 
-:: (frame-json) ( world -- s )
+:: (flock-frame-json) ( world -- s )
     "{\"t\":" world frame>> target-at (vec-json)
     ",\"p\":[" world particles>> [ (particle-json) ] map "," join
     "],\"b\":[" world boids>> [ (boid-json) ] map "," join "]}"
     append append append append append append ;
+
+! --- randomness scene (chapter 0) ---
+
+:: (clamp-walker) ( w -- w' )
+    w clone
+    w pos>> x>> 16.0 max 944.0 min
+    w pos>> y>> 16.0 max 524.0 min <vec> >>pos ;
+
+:: (step-walkers) ( walkers state -- state' walkers' )
+    walkers first state seed step-walker :> ( s1 w1 )
+    walkers second s1 seed step-walker :> ( s2 w2 )
+    walkers third s2 seed step-walker :> ( s3 w3 )
+    s3 w1 (clamp-walker) w2 (clamp-walker) w3 (clamp-walker)
+    3array ;
+
+! Six Gaussian dots per frame: x ~ N(720, 55), y uniform.
+:: (gaussian-dots) ( n state acc -- state' dots )
+    n 0 = [ state acc ] [
+        state rand-gaussian :> ( s1 z )
+        s1 70.0 470.0 rand-range :> ( s2 y )
+        n 1 - s2 acc 720.0 z 55.0 * + y <vec> suffix
+        (gaussian-dots)
+    ] if ;
+
+:: (random-frame-json) ( walkers dots -- s )
+    "{\"w\":[" walkers [ pos>> (vec-json) ] map "," join
+    "],\"g\":[" dots [ (vec-json) ] map "," join "]}"
+    append append append append ;
+
+:: (random-frames) ( n walkers state acc -- frames )
+    n 0 = [ acc ] [
+        walkers state (step-walkers) :> ( s1 walkers' )
+        6 s1 { } (gaussian-dots) :> ( s2 dots )
+        n 1 - walkers' s2
+        acc walkers' dots (random-frame-json) suffix
+        (random-frames)
+    ] if ;
+
+: (initial-walkers) ( -- walkers )
+    160.0 270.0 <vec> "uniform" initial-walker
+    480.0 270.0 <vec> "gaussian" initial-walker
+    800.0 270.0 <vec> "perlin" initial-walker 3array ;
+
+! Static Perlin field, 48x27 cells, values 0..255.
+:: (noise-cell) ( ix iy -- n )
+    ix 0.16 * iy 0.16 * seed noise2 0.5 * 0.5 + 255.0 *
+    0.0 max 255.0 min >integer ;
+
+:: (noise-row) ( iy -- s )
+    "[" 48 <iota> [ iy (noise-cell) number>string ] map "," join
+    "]" append append ;
+
+: (noise-grid-json) ( -- s )
+    "[" 27 <iota> [ (noise-row) ] map "," join "]"
+    append append ;
+
+! --- oscillation scene (chapter 3) ---
+
+: (initial-oscillators) ( -- seq )
+    240.0 130.0 <vec> 170.0 70.0 <vec>
+    0.0 0.0 <vec> 0.021 0.013 <vec> <oscillator>
+    720.0 130.0 <vec> 170.0 70.0 <vec>
+    1.0 0.0 <vec> 0.017 0.026 <vec> <oscillator>
+    480.0 130.0 <vec> 90.0 90.0 <vec>
+    0.0 1.57 <vec> 0.019 0.019 <vec> <oscillator> 3array ;
+
+: (initial-pendulum) ( -- p )
+    240.0 300.0 <vec> 190.0 0.75 0.0 <pendulum> ;
+
+: (initial-spring) ( -- s )
+    720.0 300.0 <vec> 720.0 430.0 <vec>
+    720.0 515.0 <vec> vzero <spring> ;
+
+:: (oscillation-frame-json) ( frame oscillators pendulum spring -- s )
+    "{\"o\":[" oscillators [ oscillator-pos (vec-json) ] map
+    "," join "],\"wave\":["
+    49 <iota> [ 20.0 * frame wave-y (num) ] map "," join
+    "],\"pend\":" pendulum pendulum-bob (vec-json)
+    ",\"spring\":" spring pos>> (vec-json) "}"
+    append append append append append append append append ;
+
+:: (oscillation-frames) ( n frame oscillators pendulum spring acc
+                           -- frames )
+    n 0 = [ acc ] [
+        oscillators [ step-oscillator ] map :> oscillators'
+        pendulum step-pendulum :> pendulum'
+        spring step-spring :> spring'
+        n 1 - frame 1 + oscillators' pendulum' spring'
+        acc frame oscillators' pendulum' spring'
+        (oscillation-frame-json) suffix
+        (oscillation-frames)
+    ] if ;
 
 PRIVATE>
 
@@ -41,7 +138,17 @@ PRIVATE>
     path utf8 [
         "window.NATURE_META={width:960,height:540,fps:60};"
         print
-        "window.NATURE_FRAMES=[" write
-        frame-count seed simulate [ (frame-json) ] map "," join write
-        "];" print
+        "window.NATURE_NOISE=" write (noise-grid-json) write
+        ";" print
+        "window.NATURE_SCENES={flock:[" write
+        frame-count seed simulate [ (flock-frame-json) ] map
+        "," join write
+        "],random:[" write
+        random-frame-count (initial-walkers) seed { }
+        (random-frames) "," join write
+        "],oscillation:[" write
+        oscillation-frame-count 0 (initial-oscillators)
+        (initial-pendulum) (initial-spring) { }
+        (oscillation-frames) "," join write
+        "]};" print
     ] with-file-writer ;

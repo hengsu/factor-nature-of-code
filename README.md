@@ -4,15 +4,22 @@
 計算モデルと表示を分け、Factor がシミュレーションを回して
 フレームデータを書き出し、Canvas が描くだけにしています。
 
+章ごとの対応状況と今後の進め方は
+[docs/chapter-map.md](docs/chapter-map.md) にまとめています。
+
 ## 現在の試作
 
+- ランダムネス（第0章）: `nature/random`
+  - ランダムウォーク、正規分布、パーリンノイズ
 - ベクトル（第1章）: `nature/vec`
+- 振動（第3章）: `nature/oscillation`
+  - 単振動、波、振り子、ばね
 - 力・粒子系（第2・4章）と群れ boids（第5章）: `nature/sim`
   - 粒子は重力と揺れる風を受け、寿命で消えます
   - boids は分離・整列・結合に加え、楕円軌道を動く目標を追います
   - 乱数は自前の線形合同法で、同じ種なら毎回同じ世界になります
-- フレーム書き出し: `nature/export`（600フレーム、60fps相当）
-- 表示: `viewer/index.html`（Canvas、クリックで一時停止／再開）
+- フレーム書き出し: `nature/export`（3シーン、60fps相当）
+- 表示: `viewer/index.html`（Canvas、シーン切り替え、クリックで一時停止／再開）
 
 ## 見る
 
@@ -35,13 +42,15 @@ Factor 0.102 を想定しています。場所が違う場合は
 ```
 
 `viewer/frames.js` が書き直されます。種やフレーム数は
-`nature/export/export.factor` の `seed` / `frame-count` で変えられます。
+`nature/export/export.factor` の定数で変えられます。
 
 ## 構成
 
 | パス | 内容 |
 |---|---|
+| `nature/random/random.factor` | 乱数・正規分布・パーリンノイズ・ウォーカー |
 | `nature/vec/vec.factor` | 2次元ベクトル |
+| `nature/oscillation/oscillation.factor` | 単振動・波・振り子・ばね |
 | `nature/sim/sim.factor` | 粒子・boids・世界の一歩 |
 | `nature/export/export.factor` | フレームデータを JS へ書き出す |
 | `viewer/index.html` | Canvas 表示 |

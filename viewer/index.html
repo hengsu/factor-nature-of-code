@@ -11,45 +11,100 @@
   p { margin: 0 0 10px; font-size: 13px; color: #93a3bb; }
   canvas { width: min(96vw, 960px); height: auto; border-radius: 8px;
            background: #161b26; }
+  .scenes { margin: 0 0 10px; }
+  .scenes button {
+    background: #1d2434; color: #cfe3ff; border: 1px solid #33415e;
+    border-radius: 999px; padding: 5px 14px; margin: 0 3px;
+    font-size: 13px; cursor: pointer;
+  }
+  .scenes button.active { background: #2e4a7a; color: #ffffff; }
 </style>
 </head>
 <body>
 <h1>Nature of Code in Factor</h1>
-<p>ベクトル・力・粒子系・群れ（boids）。計算は Factor、描画は Canvas。クリックで一時停止／再開。</p>
+<p id="caption"></p>
+<div class="scenes">
+  <button data-scene="flock">粒子と群れ</button>
+  <button data-scene="random">ランダムネス</button>
+  <button data-scene="oscillation">振動</button>
+</div>
 <canvas id="view" width="960" height="540"></canvas>
 <script src="frames.js"></script>
 <script>
 "use strict";
-const frames = window.NATURE_FRAMES;
+const scenes = window.NATURE_SCENES;
 const meta = window.NATURE_META;
 const canvas = document.getElementById("view");
 const ctx = canvas.getContext("2d");
+const caption = document.getElementById("caption");
+let scene = "flock";
 let index = 0;
 let playing = true;
 let last = 0;
 
+const captions = {
+  flock: "ベクトル・力・粒子系・群れ（boids）。計算は Factor、描画は Canvas。クリックで一時停止／再開。",
+  random: "ランダムウォーク（左：一様、中央：ガウス、右：パーリン）と正規分布の点群。背景はパーリンノイズの場。",
+  oscillation: "単振動（上）、波（中央）、振り子（左下）、ばね（右下）。",
+};
+
+// Perlin field as a faint background for the randomness scene.
+const noiseCanvas = document.createElement("canvas");
+noiseCanvas.width = 48;
+noiseCanvas.height = 27;
+{
+  const nctx = noiseCanvas.getContext("2d");
+  const img = nctx.createImageData(48, 27);
+  window.NATURE_NOISE.forEach((row, y) => {
+    row.forEach((v, x) => {
+      const i = (y * 48 + x) * 4;
+      img.data[i] = 30 + v * 0.25;
+      img.data[i + 1] = 50 + v * 0.45;
+      img.data[i + 2] = 90 + v * 0.6;
+      img.data[i + 3] = 255;
+    });
+  });
+  nctx.putImageData(img, 0, 0);
+}
+
+function clear() {
+  ctx.fillStyle = "#161b26";
+  ctx.fillRect(0, 0, meta.width, meta.height);
+  if (scene === "random") {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(noiseCanvas, 0, 0, meta.width, meta.height);
+  }
+}
+
+function setScene(name) {
+  scene = name;
+  index = 0;
+  caption.textContent = captions[name];
+  document.querySelectorAll(".scenes button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.scene === name);
+  });
+  clear();
+}
+
+document.querySelectorAll(".scenes button").forEach((b) => {
+  b.addEventListener("click", () => setScene(b.dataset.scene));
+});
 canvas.addEventListener("click", () => { playing = !playing; });
 
-function draw(frame) {
+function drawFlock(frame) {
   ctx.fillStyle = "rgba(22,27,38,0.35)";
   ctx.fillRect(0, 0, meta.width, meta.height);
-
-  // target the flock seeks
   ctx.strokeStyle = "rgba(120,200,255,0.8)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(frame.t[0], frame.t[1], 14, 0, Math.PI * 2);
   ctx.stroke();
-
-  // particles: [x, y, life01]
   for (const p of frame.p) {
     ctx.fillStyle = `rgba(255,${140 + Math.floor(90 * p[2])},60,${0.25 + 0.75 * p[2]})`;
     ctx.beginPath();
     ctx.arc(p[0], p[1], 1 + 2.4 * p[2], 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // boids: [x, y, vx, vy], drawn as triangles along velocity
   ctx.fillStyle = "#cfe3ff";
   for (const b of frame.b) {
     const angle = Math.atan2(b[3], b[2]);
@@ -66,16 +121,88 @@ function draw(frame) {
   }
 }
 
+const walkerColors = ["#ffd166", "#8be9c9", "#ff8fb2"];
+
+function drawRandom(frame) {
+  // Slow fade so walker paths and Gaussian dots accumulate.
+  ctx.fillStyle = "rgba(22,27,38,0.012)";
+  ctx.fillRect(0, 0, meta.width, meta.height);
+  ctx.fillStyle = "rgba(160,200,255,0.55)";
+  for (const g of frame.g) {
+    ctx.beginPath();
+    ctx.arc(g[0], g[1], 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  frame.w.forEach((w, i) => {
+    ctx.fillStyle = walkerColors[i];
+    ctx.beginPath();
+    ctx.arc(w[0], w[1], 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawOscillation(frame) {
+  clear();
+  ctx.strokeStyle = "#7fd4ff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  frame.wave.forEach((y, i) => {
+    const x = i * 20;
+    if (i === 0) ctx.moveTo(x, 270 + y);
+    else ctx.lineTo(x, 270 + y);
+  });
+  ctx.stroke();
+  const colors = ["#ffd166", "#8be9c9", "#ff8fb2"];
+  frame.o.forEach((o, i) => {
+    ctx.fillStyle = colors[i];
+    ctx.beginPath();
+    ctx.arc(o[0], o[1], 13, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // pendulum: anchor (240, 300)
+  ctx.strokeStyle = "#cfe3ff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(240, 300);
+  ctx.lineTo(frame.pend[0], frame.pend[1]);
+  ctx.stroke();
+  ctx.fillStyle = "#cfe3ff";
+  ctx.beginPath();
+  ctx.arc(frame.pend[0], frame.pend[1], 16, 0, Math.PI * 2);
+  ctx.fill();
+  // spring: anchor (720, 300), mass below
+  ctx.strokeStyle = "#ffd166";
+  ctx.beginPath();
+  ctx.moveTo(720, 300);
+  const coils = 12;
+  const bottom = frame.spring[1] - 14;
+  for (let i = 1; i < coils; i++) {
+    const y = 300 + (bottom - 300) * (i / coils);
+    ctx.lineTo(720 + (i % 2 === 0 ? -12 : 12), y);
+  }
+  ctx.lineTo(720, bottom);
+  ctx.stroke();
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(frame.spring[0] - 22, frame.spring[1] - 14, 44, 28);
+}
+
+const drawers = {
+  flock: drawFlock,
+  random: drawRandom,
+  oscillation: drawOscillation,
+};
+
 function tick(now) {
   if (playing && now - last >= 1000 / meta.fps) {
-    draw(frames[index]);
+    const frames = scenes[scene];
+    if (index === 0) clear();
+    drawers[scene](frames[index]);
     index = (index + 1) % frames.length;
     last = now;
   }
   requestAnimationFrame(tick);
 }
-ctx.fillStyle = "#161b26";
-ctx.fillRect(0, 0, meta.width, meta.height);
+setScene("flock");
 requestAnimationFrame(tick);
 </script>
 </body>
