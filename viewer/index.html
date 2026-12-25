@@ -28,9 +28,16 @@
   <button data-scene="random">ランダムネス</button>
   <button data-scene="oscillation">振動</button>
   <button data-scene="verlet">物理（Verlet）</button>
+  <button data-scene="cellular">セル・オートマトン</button>
 </div>
 <canvas id="view" width="960" height="540"></canvas>
-<script src="frames.js"></script>
+<script src="frames-meta.js"></script>
+<script src="frames-flock-1.js"></script>
+<script src="frames-flock-2.js"></script>
+<script src="frames-random.js"></script>
+<script src="frames-oscillation.js"></script>
+<script src="frames-verlet.js"></script>
+<script src="frames-cellular.js"></script>
 <script>
 "use strict";
 const scenes = window.NATURE_SCENES;
@@ -48,6 +55,7 @@ const captions = {
   random: "ランダムウォーク（左：一様、中央：ガウス、右：パーリン）と正規分布の点群。背景はパーリンノイズの場。",
   oscillation: "単振動（上）、波（中央）、振り子（左下）、ばね（右下）。",
   verlet: "Verlet積分と距離拘束：布（左上）、吊り橋（右上）、軟体ブロブ（左下）、力指向クラスタ（右下）。",
+  cellular: "左：基本セル・オートマトン（ルール30→90→110、1セルから成長）。右：ライフゲーム（トーラス状、端は反対側へつながる）。",
 };
 
 // Perlin field as a faint background for the randomness scene.
@@ -213,11 +221,44 @@ function drawVerlet(frame) {
   });
 }
 
+
+// Hex rows: four cells per digit, most significant cell first.
+function drawHexRows(rows, x0, y0, cell, width, color) {
+  ctx.fillStyle = color;
+  rows.forEach((row, y) => {
+    for (let x = 0; x < width; x++) {
+      const digit = parseInt(row[x >> 2], 16);
+      if (digit & (1 << (3 - (x & 3)))) {
+        ctx.fillRect(x0 + x * cell, y0 + y * cell, cell - 0.5, cell - 0.5);
+      }
+    }
+  });
+}
+
+function drawCellular(frame) {
+  clear();
+  const data = window.NATURE_CELLULAR;
+  const history = data.elementary[frame.r].slice(0, frame.g + 1);
+  drawHexRows(history, 0, 0, 3, 160, "#7fd4ff");
+  drawHexRows(data.life[frame.l], 480, 0, 6, 80, "#8be9c9");
+  ctx.strokeStyle = "#33415e";
+  ctx.beginPath();
+  ctx.moveTo(480, 0);
+  ctx.lineTo(480, meta.height);
+  ctx.stroke();
+  ctx.fillStyle = "#dfe6f2";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Rule " + data.rules[frame.r], 10, 20);
+  ctx.fillText("Life", 490, 20);
+}
+
 const drawers = {
   flock: drawFlock,
   random: drawRandom,
   oscillation: drawOscillation,
   verlet: drawVerlet,
+  cellular: drawCellular,
 };
 
 function tick(now) {

@@ -1,19 +1,27 @@
 ! Copyright (C) 2026 HengSu Kim.
 ! See https://factorcode.org/license.txt for BSD license.
 USING: accessors arrays formatting io io.encodings.utf8 io.files
-       kernel locals math math.order math.parser nature.oscillation
-       nature.random nature.sim nature.vec nature.verlet sequences ;
+       io.pathnames kernel locals math math.order math.parser
+       nature.oscillation
+       nature.cellular nature.random nature.sim nature.vec
+       nature.verlet sequences ;
 IN: nature.export
 
 ! Projection out of the model: four scenes of frames as JS globals
 ! for the Canvas viewer. The viewer never computes physics; it
 ! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
-! oscillation (ch. 3), verlet (ch. 6).
+! oscillation (ch. 3), verlet (ch. 6), cellular (ch. 7).
 
 CONSTANT: frame-count 600
 CONSTANT: random-frame-count 360
 CONSTANT: oscillation-frame-count 480
 CONSTANT: verlet-frame-count 480
+CONSTANT: cellular-frame-count 540
+CONSTANT: elementary-width 160
+CONSTANT: elementary-generations 180
+CONSTANT: life-width 80
+CONSTANT: life-height 90
+CONSTANT: life-generations 270
 CONSTANT: seed 42
 
 <PRIVATE
@@ -165,28 +173,88 @@ CONSTANT: seed 42
         (verlet-frames)
     ] if ;
 
+! --- cellular scene (chapter 7) ---
+! Histories are static data, hex-encoded rows (four cells per
+! digit). Frames only say which rule / generation to show:
+! each rule plays for 180 frames, Life advances every 2 frames.
+
+: (elementary-rules) ( -- seq ) { 30 90 110 } ;
+
+:: (elementary-history-json) ( rule -- s )
+    "[\"" elementary-width single-seed-row rule
+    elementary-generations elementary-history
+    [ row>hex ] map "\",\"" join "\"]"
+    append append ;
+
+:: (life-generation-json) ( grid -- s )
+    "[\"" grid [ row>hex ] map "\",\"" join "\"]"
+    append append ;
+
+: (cellular-json) ( -- s )
+    "{\"rules\":[30,90,110],\"elementary\":["
+    (elementary-rules) [ (elementary-history-json) ] map "," join
+    "],\"life\":["
+    life-width life-height 0.18 seed random-life
+    life-generations life-history
+    [ (life-generation-json) ] map "," join
+    "]}" append append append append ;
+
+:: (cellular-frame-json) ( frame -- s )
+    "{\"r\":" frame elementary-generations /i number>string
+    ",\"g\":" frame elementary-generations mod number>string
+    ",\"l\":" frame 2 /i number>string "}"
+    append append append append append append ;
+
 PRIVATE>
 
-:: export-frames ( path -- )
-    path utf8 [
+! Frame data is split per scene (flock in two halves) so no
+! single generated file grows past a few MB; the viewer loads
+! them in order and each file adds its scene to NATURE_SCENES.
+
+:: (write-js) ( dir name quot -- )
+    dir name append-path utf8 quot with-file-writer ; inline
+
+:: export-frames ( dir -- )
+    dir "frames-meta.js" [
         "window.NATURE_META={width:960,height:540,fps:60};"
         print
         "window.NATURE_NOISE=" write (noise-grid-json) write
         ";" print
         "window.NATURE_VERLET_LINKS=" write
         (verlet-links-json) write ";" print
-        "window.NATURE_SCENES={flock:[" write
-        frame-count seed simulate [ (flock-frame-json) ] map
-        "," join write
-        "],random:[" write
+        "window.NATURE_SCENES={};" print
+    ] (write-js)
+    frame-count seed simulate [ (flock-frame-json) ] map
+    :> flock
+    dir "frames-flock-1.js" [
+        "window.NATURE_SCENES.flock=[" write
+        flock 300 head "," join write "];" print
+    ] (write-js)
+    dir "frames-flock-2.js" [
+        "window.NATURE_SCENES.flock=" write
+        "window.NATURE_SCENES.flock.concat([" write
+        flock 300 tail "," join write "]);" print
+    ] (write-js)
+    dir "frames-random.js" [
+        "window.NATURE_SCENES.random=[" write
         random-frame-count (initial-walkers) seed { }
-        (random-frames) "," join write
-        "],oscillation:[" write
+        (random-frames) "," join write "];" print
+    ] (write-js)
+    dir "frames-oscillation.js" [
+        "window.NATURE_SCENES.oscillation=[" write
         oscillation-frame-count 0 (initial-oscillators)
         (initial-pendulum) (initial-spring) { }
-        (oscillation-frames) "," join write
-        "],verlet:[" write
+        (oscillation-frames) "," join write "];" print
+    ] (write-js)
+    dir "frames-verlet.js" [
+        "window.NATURE_SCENES.verlet=[" write
         verlet-frame-count 0 seed demo-bodies { }
-        (verlet-frames) "," join write
-        "]};" print
-    ] with-file-writer ;
+        (verlet-frames) "," join write "];" print
+    ] (write-js)
+    dir "frames-cellular.js" [
+        "window.NATURE_CELLULAR=" write (cellular-json) write
+        ";" print
+        "window.NATURE_SCENES.cellular=[" write
+        cellular-frame-count <iota>
+        [ (cellular-frame-json) ] map "," join write "];" print
+    ] (write-js) ;
