@@ -31,6 +31,7 @@
   <button data-scene="cellular">セル・オートマトン</button>
   <button data-scene="fractal">フラクタル</button>
   <button data-scene="evolution">進化的計算</button>
+  <button data-scene="neural">ニューラルネットワーク</button>
 </div>
 <canvas id="view" width="960" height="540"></canvas>
 <script src="frames-meta.js"></script>
@@ -42,6 +43,7 @@
 <script src="frames-cellular.js"></script>
 <script src="frames-fractal.js"></script>
 <script src="frames-evolution.js"></script>
+<script src="frames-neural.js"></script>
 <script>
 "use strict";
 const scenes = window.NATURE_SCENES;
@@ -62,6 +64,7 @@ const captions = {
   cellular: "左：基本セル・オートマトン（ルール30→90→110、1セルから成長）。右：ライフゲーム（トーラス状、端は反対側へつながる）。",
   fractal: "再帰円・カントール集合・コッホ曲線（上）、樹木（決定論／確率的）・L-systemの植物・コッホ雪片（下）。深さが増えていきます。",
   evolution: "スマートロケット（左、障害物を避けて目標へ）と、適応度曲線・文字列の進化（右）。世代が進むごとに上手くなります。",
+  neural: "パーセプトロン（左、直線の分類を学習）と、XORを学習する多層パーセプトロンの決定境界（右）。",
 };
 
 // Perlin field as a faint background for the randomness scene.
@@ -409,6 +412,103 @@ function drawEvolution(frame) {
   ctx.stroke();
 }
 
+function drawNeural(progress) {
+  clear();
+  const data = window.NATURE_NEURAL;
+  const pi = Math.round(progress * (data.perceptron.length - 1));
+  const mi = Math.round(progress * (data.mlp.length - 1));
+  const rec = data.perceptron[pi];
+  const mlp = data.mlp[mi];
+  // Perceptron panel (left): points and decision boundary.
+  const px = 30, py = 50, pw = 420, ph = 420;
+  const mapX = (x) => px + (x + 1) / 2 * pw;
+  const mapY = (y) => py + (1 - (y + 1) / 2) * ph;
+  ctx.strokeStyle = "#33415e";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px, py, pw, ph);
+  // True line y = 0.5x + 0.1, faint.
+  ctx.strokeStyle = "rgba(147,163,187,0.5)";
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(mapX(-1), mapY(-0.4));
+  ctx.lineTo(mapX(1), mapY(0.6));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Learned boundary w0*x + w1*y + bias = 0.
+  const [w0, w1] = rec.w;
+  ctx.strokeStyle = "#ffd166";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (Math.abs(w1) > Math.abs(w0)) {
+    ctx.moveTo(mapX(-1), mapY(-(w0 * -1 + rec.bias) / w1));
+    ctx.lineTo(mapX(1), mapY(-(w0 + rec.bias) / w1));
+  } else {
+    ctx.moveTo(mapX(-(w1 * -1 + rec.bias) / w0), mapY(-1));
+    ctx.lineTo(mapX(-(w1 + rec.bias) / w0), mapY(1));
+  }
+  ctx.stroke();
+  for (const pt of data.points) {
+    const guess = (w0 * pt[0] + w1 * pt[1] + rec.bias >= 0) ? 1 : -1;
+    ctx.fillStyle = pt[2] > 0 ? "#7fd4ff" : "#ff8fb2";
+    ctx.beginPath();
+    ctx.arc(mapX(pt[0]), mapY(pt[1]), 4, 0, Math.PI * 2);
+    ctx.fill();
+    if (guess !== pt[2]) {
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mapX(pt[0]), mapY(pt[1]), 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = "#dfe6f2";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("パーセプトロン　第" + rec.epoch + "エポック　誤り " +
+    rec.wrong + " / " + data.points.length, px, py - 14);
+  ctx.fillStyle = "#93a3bb";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText("黄：学習した境界　破線：真の直線　白丸：誤分類", px, py + ph + 24);
+  // MLP decision-boundary grid (right).
+  const gx = 510, gy = 50, gw = 420, gh = 420;
+  const n = mlp.grid.length;
+  const cw = gw / n, ch = gh / n;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const v = mlp.grid[r][c] / 100;
+      const red = Math.round(40 + 215 * v);
+      const green = Math.round(70 + 90 * v);
+      const blue = Math.round(160 - 110 * v);
+      ctx.fillStyle = `rgb(${red},${green},${blue})`;
+      ctx.fillRect(gx + c * cw, gy + r * ch, cw + 1, ch + 1);
+    }
+  }
+  ctx.strokeStyle = "#33415e";
+  ctx.strokeRect(gx, gy, gw, gh);
+  // XOR samples at the corners (range +-1.2 in the grid).
+  const xor = [[-1, -1, 0], [-1, 1, 1], [1, -1, 1], [1, 1, 0]];
+  for (const [x, y, t] of xor) {
+    const cx = gx + (x / 1.2 + 1) / 2 * gw;
+    const cy = gy + (1 - (y / 1.2 + 1) / 2) * gh;
+    ctx.fillStyle = t ? "#ffffff" : "#10131a";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#dfe6f2";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.fillText("多層パーセプトロン（XOR）　第" + mlp.epoch +
+    "エポック", gx, gy - 14);
+  ctx.fillStyle = "#93a3bb";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText("損失 " + mlp.loss.toFixed(4) + "　正解率 " +
+    Math.round(mlp.accuracy * 100) + "%　白丸：目標1　黒丸：目標0",
+    gx, gy + gh + 24);
+}
+
 const drawers = {
   flock: drawFlock,
   random: drawRandom,
@@ -417,6 +517,7 @@ const drawers = {
   cellular: drawCellular,
   fractal: drawFractal,
   evolution: drawEvolution,
+  neural: drawNeural,
 };
 
 function tick(now) {

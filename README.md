@@ -28,7 +28,10 @@
 - 進化的計算（第9章）: `nature/evolution`
   - 選択・交叉・突然変異・エリート保存の核、文字列進化、スマートロケット
   - 対話的選択は対象外（適応度は数式のみ）
-- フレーム書き出し: `nature/export`（7シーン、60fps相当）
+- ニューラルネットワーク（第10章）: `nature/neural`
+  - パーセプトロンの直線分類と、誤差逆伝播で XOR を学ぶ多層パーセプトロン
+  - ml5.js の既存モデルとカメラ入力は対象外
+- フレーム書き出し: `nature/export`（8シーン、60fps相当）
 - 表示: `viewer/index.html`（Canvas、シーン切り替え、クリックで一時停止／再開）
 
 ## 見る
@@ -66,6 +69,7 @@ Factor 0.102 を想定しています。場所が違う場合は
 | `nature/cellular/cellular.factor` | 基本CA・ライフゲーム・確率的変種・16進書き出し |
 | `nature/fractal/fractal.factor` | 再帰・カントール集合・コッホ・樹木・L-system |
 | `nature/evolution/evolution.factor` | 遺伝的アルゴリズム・文字列進化・スマートロケット |
+| `nature/neural/neural.factor` | パーセプトロン・多層パーセプトロン（誤差逆伝播） |
 | `nature/export/export.factor` | フレームデータを JS へ書き出す |
 | `viewer/index.html` | Canvas 表示 |
 | `viewer/frames-*.js` | 生成済みフレームデータ（シーンごとに分割） |

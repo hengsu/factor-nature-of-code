@@ -3,7 +3,8 @@
 USING: accessors arrays formatting io io.encodings.utf8 io.files
        io.pathnames kernel locals math math.constants math.order
        math.parser nature.cellular nature.evolution nature.fractal
-       nature.oscillation nature.random nature.sim nature.vec
+       nature.neural nature.oscillation nature.random nature.sim
+       nature.vec
        nature.verlet sequences ;
 IN: nature.export
 
@@ -11,7 +12,7 @@ IN: nature.export
 ! for the Canvas viewer. The viewer never computes physics; it
 ! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
 ! oscillation (ch. 3), verlet (ch. 6), cellular (ch. 7),
-! fractal (ch. 8), evolution (ch. 9).
+! fractal (ch. 8), evolution (ch. 9), neural (ch. 10).
 
 CONSTANT: frame-count 600
 CONSTANT: random-frame-count 360
@@ -24,6 +25,10 @@ CONSTANT: rocket-population 40
 CONSTANT: rocket-lifespan 160
 CONSTANT: string-generations 160
 CONSTANT: string-population 150
+CONSTANT: neural-frame-count 540
+CONSTANT: perceptron-epochs 12
+CONSTANT: mlp-snapshots 30
+CONSTANT: mlp-per-snapshot 2
 CONSTANT: elementary-width 160
 CONSTANT: elementary-generations 180
 CONSTANT: life-width 80
@@ -323,6 +328,46 @@ CONSTANT: seed 42
     ",\"s\":" frame 41 mod number>string "}"
     append append append append ;
 
+! --- neural scene (chapter 10) ---
+! Points and per-epoch perceptron records plus MLP snapshot
+! grids are static data; frames only carry progress 0..1.
+
+:: (point-json) ( p -- s )
+    "[" p x>> "%.3f" sprintf "," p y>> "%.3f" sprintf ","
+    p label>> (num) "]"
+    append append append append append append ;
+
+:: (perceptron-record-json) ( r -- s )
+    "{\"epoch\":" r epoch>> number>string
+    ",\"w\":[" r weights>> [ "%.4f" sprintf ] map "," join
+    "],\"bias\":" r bias>> "%.4f" sprintf
+    ",\"wrong\":" r wrong>> number>string "}"
+    append append append append append append append append ;
+
+:: (grid-row-json) ( row -- s )
+    "[" row [ number>string ] map "," join "]"
+    append append ;
+
+:: (mlp-record-json) ( r -- s )
+    "{\"epoch\":" r epoch>> number>string
+    ",\"loss\":" r loss>> "%.4f" sprintf
+    ",\"accuracy\":" r accuracy>> "%.2f" sprintf
+    ",\"grid\":[" r grid>> [ (grid-row-json) ] map "," join
+    "]}" append append append append append append append append ;
+
+:: (neural-json) ( -- s )
+    perceptron-epochs seed perceptron-demo :> ( points records )
+    "{\"points\":[" points [ (point-json) ] map "," join append
+    "],\"perceptron\":[" append
+    records [ (perceptron-record-json) ] map "," join append
+    "],\"mlp\":[" append
+    mlp-snapshots mlp-per-snapshot seed mlp-demo
+    [ (mlp-record-json) ] map "," join append
+    "]}" append ;
+
+:: (neural-frame-json) ( frame -- s )
+    frame neural-frame-count 1 - / "%.3f" sprintf ;
+
 PRIVATE>
 
 ! Frame data is split per scene (flock in two halves) so no
@@ -383,6 +428,13 @@ PRIVATE>
         rocket-generations 41 *
         <iota> [ (evolution-frame-json) ] map "," join
         write "];" print
+    ] (write-js)
+    dir "frames-neural.js" [
+        "window.NATURE_NEURAL=" write (neural-json) write
+        ";" print
+        "window.NATURE_SCENES.neural=[" write
+        neural-frame-count <iota>
+        [ (neural-frame-json) ] map "," join write "];" print
     ] (write-js)
     dir "frames-fractal.js" [
         "window.NATURE_FRACTAL=" write (fractal-json) write
