@@ -3,7 +3,7 @@
 USING: accessors arrays formatting io io.encodings.utf8 io.files
        io.pathnames kernel locals math math.constants math.order
        math.parser nature.cellular nature.evolution nature.fractal
-       nature.neural nature.oscillation nature.random nature.sim
+       nature.neural nature.neuroevolution nature.oscillation nature.random nature.sim
        nature.vec
        nature.verlet sequences ;
 IN: nature.export
@@ -12,7 +12,8 @@ IN: nature.export
 ! for the Canvas viewer. The viewer never computes physics; it
 ! only draws. Scenes: flock (ch. 1, 2, 4, 5), random (ch. 0),
 ! oscillation (ch. 3), verlet (ch. 6), cellular (ch. 7),
-! fractal (ch. 8), evolution (ch. 9), neural (ch. 10).
+! fractal (ch. 8), evolution (ch. 9), neural (ch. 10),
+! neuroevolution (ch. 11).
 
 CONSTANT: frame-count 600
 CONSTANT: random-frame-count 360
@@ -34,6 +35,12 @@ CONSTANT: elementary-generations 180
 CONSTANT: life-width 80
 CONSTANT: life-height 90
 CONSTANT: life-generations 270
+CONSTANT: bird-generations 20
+CONSTANT: bird-population 60
+CONSTANT: bird-steps 1200
+CONSTANT: steering-generations 20
+CONSTANT: steering-population 40
+CONSTANT: steering-lifespan 160
 CONSTANT: seed 42
 
 <PRIVATE
@@ -368,6 +375,47 @@ CONSTANT: seed 42
 :: (neural-frame-json) ( frame -- s )
     frame neural-frame-count 1 - / "%.3f" sprintf ;
 
+! --- neuroevolution scene (chapter 11) ---
+! Bird paths per generation plus the shared pipe gap
+! centers, and the steering generations' best paths.
+! Frames say which generation and sample step to show.
+
+:: (bird-path-json) ( path -- s )
+    "[" path [ (num) ] map "," join "]" append append ;
+
+:: (bird-generation-json) ( g -- s )
+    "{\"best\":" g best>> "%.0f" sprintf
+    ",\"avg\":" g average>> "%.0f" sprintf
+    ",\"pipes\":" g pipes>> number>string
+    ",\"paths\":[" g paths>> [ (bird-path-json) ] map "," join
+    "]}" append append append append append append append
+    append ;
+
+:: (steering-generation-json) ( g -- s )
+    "{\"best\":" g best>> "%.2f" sprintf
+    ",\"avg\":" g average>> "%.2f" sprintf
+    ",\"completed\":" g completed>> number>string
+    ",\"path\":" g best-path>> (path-json) "}"
+    append append append append append append append
+    append ;
+
+: (neuroevolution-json) ( -- s )
+    "{\"gaps\":[" bird-steps 100 /i 4 + seed gap-centers
+    [ (num) ] map "," join append
+    "],\"generations\":[" append
+    bird-generations bird-population bird-steps seed
+    evolve-birds [ (bird-generation-json) ] map "," join append
+    "],\"steering\":[" append
+    steering-generations steering-population steering-lifespan
+    seed evolve-steering
+    [ (steering-generation-json) ] map "," join append
+    "]}" append ;
+
+:: (neuroevolution-frame-json) ( frame -- s )
+    "{\"g\":" frame bird-steps 4 /i 1 + /i number>string
+    ",\"s\":" frame bird-steps 4 /i 1 + mod number>string "}"
+    append append append append ;
+
 PRIVATE>
 
 ! Frame data is split per scene (flock in two halves) so no
@@ -435,6 +483,14 @@ PRIVATE>
         "window.NATURE_SCENES.neural=[" write
         neural-frame-count <iota>
         [ (neural-frame-json) ] map "," join write "];" print
+    ] (write-js)
+    dir "frames-neuroevolution.js" [
+        "window.NATURE_NEUROEVOLUTION=" write
+        (neuroevolution-json) write ";" print
+        "window.NATURE_SCENES.neuroevolution=[" write
+        bird-generations bird-steps 4 /i 1 + *
+        <iota> [ (neuroevolution-frame-json) ] map "," join
+        write "];" print
     ] (write-js)
     dir "frames-fractal.js" [
         "window.NATURE_FRACTAL=" write (fractal-json) write

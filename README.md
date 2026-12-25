@@ -31,7 +31,11 @@
 - ニューラルネットワーク（第10章）: `nature/neural`
   - パーセプトロンの直線分類と、誤差逆伝播で XOR を学ぶ多層パーセプトロン
   - ml5.js の既存モデルとカメラ入力は対象外
-- フレーム書き出し: `nature/export`（8シーン、60fps相当）
+- 神経進化（第11章）: `nature/neuroevolution`
+  - 第9章の遺伝的アルゴリズムで第10章のネットワークの重みを進化させる
+  - Flappy風の鳥の群れと、目標を感知する操舵エージェント
+  - NEATのトポロジー進化は対象外（形状は固定、重みのみ進化）
+- フレーム書き出し: `nature/export`（9シーン、60fps相当）
 - 表示: `viewer/index.html`（Canvas、シーン切り替え、クリックで一時停止／再開）
 
 ## 見る
@@ -70,6 +74,7 @@ Factor 0.102 を想定しています。場所が違う場合は
 | `nature/fractal/fractal.factor` | 再帰・カントール集合・コッホ・樹木・L-system |
 | `nature/evolution/evolution.factor` | 遺伝的アルゴリズム・文字列進化・スマートロケット |
 | `nature/neural/neural.factor` | パーセプトロン・多層パーセプトロン（誤差逆伝播） |
+| `nature/neuroevolution/neuroevolution.factor` | 鳥の群れ・操舵エージェントの神経進化 |
 | `nature/export/export.factor` | フレームデータを JS へ書き出す |
 | `viewer/index.html` | Canvas 表示 |
 | `viewer/frames-*.js` | 生成済みフレームデータ（シーンごとに分割） |

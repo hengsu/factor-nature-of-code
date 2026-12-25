@@ -32,6 +32,7 @@
   <button data-scene="fractal">フラクタル</button>
   <button data-scene="evolution">進化的計算</button>
   <button data-scene="neural">ニューラルネットワーク</button>
+  <button data-scene="neuroevolution">神経進化</button>
 </div>
 <canvas id="view" width="960" height="540"></canvas>
 <script src="frames-meta.js"></script>
@@ -44,6 +45,7 @@
 <script src="frames-fractal.js"></script>
 <script src="frames-evolution.js"></script>
 <script src="frames-neural.js"></script>
+<script src="frames-neuroevolution.js"></script>
 <script>
 "use strict";
 const scenes = window.NATURE_SCENES;
@@ -65,6 +67,7 @@ const captions = {
   fractal: "再帰円・カントール集合・コッホ曲線（上）、樹木（決定論／確率的）・L-systemの植物・コッホ雪片（下）。深さが増えていきます。",
   evolution: "スマートロケット（左、障害物を避けて目標へ）と、適応度曲線・文字列の進化（右）。世代が進むごとに上手くなります。",
   neural: "パーセプトロン（左、直線の分類を学習）と、XORを学習する多層パーセプトロンの決定境界（右）。",
+  neuroevolution: "脳（ニューラルネットワークの重み）を進化させる鳥の群れ（左）と、適応度曲線・操舵エージェントの最良経路（右）。世代ごとに上手くなります。",
 };
 
 // Perlin field as a faint background for the randomness scene.
@@ -509,6 +512,99 @@ function drawNeural(progress) {
     gx, gy + gh + 24);
 }
 
+
+function drawNeuroevolution(frame) {
+  clear();
+  const data = window.NATURE_NEUROEVOLUTION;
+  const gen = data.generations[frame.g];
+  const step = frame.s * 4;
+  // Bird arena (left 640x420). Pipe positions follow the
+  // model constants; gap centers come from Factor.
+  ctx.strokeStyle = "#33415e";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(4, 4, 632, 412);
+  data.gaps.forEach((gap, i) => {
+    const x = 640 + i * 300 - step * 3;
+    if (x < -70 || x > 640) return;
+    ctx.fillStyle = "#2e6b4f";
+    ctx.fillRect(x, 4, 70, gap - 60 - 4);
+    ctx.fillRect(x, gap + 60, 70, 416 - (gap + 60));
+  });
+  gen.paths.forEach((path, i) => {
+    const y = path[frame.s];
+    if (y < 0) return;
+    ctx.fillStyle = i === 0 ? "#ffd166" : "rgba(207,227,255,0.75)";
+    ctx.beginPath();
+    ctx.arc(120, y, i === 0 ? 9 : 6, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.fillStyle = "#dfe6f2";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  const alive = gen.paths.filter((path) => path[frame.s] >= 0).length;
+  ctx.fillText(
+    "世代 " + (frame.g + 1) + " / " + data.generations.length +
+    "　生存 " + alive + " / " + gen.paths.length +
+    "　最大通過 " + gen.pipes + " 本", 12, 438);
+  // Fitness curve (right panel, top).
+  const gx = 664, gy = 36, gw = 272, gh = 150;
+  const maxFit = Math.max(...data.generations.map((g) => g.best));
+  ctx.strokeStyle = "#33415e";
+  ctx.strokeRect(gx, gy, gw, gh);
+  const curve = (key, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= frame.g; i++) {
+      const x = gx + gw * i / (data.generations.length - 1);
+      const y = gy + gh - gh * data.generations[i][key] / maxFit;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  };
+  curve("best", "#ffd166");
+  curve("avg", "#7fd4ff");
+  ctx.fillStyle = "#93a3bb";
+  ctx.font = "13px system-ui, sans-serif";
+  ctx.fillText("鳥の適応度（黄：最良、青：平均）", gx, gy - 10);
+  ctx.fillText("最良 " + gen.best + "　平均 " + gen.avg,
+    gx, gy + gh + 20);
+  // Steering best path (right panel, bottom), scaled arena.
+  const steer = data.steering[frame.g];
+  const sx = 664, sy = 250, scale = 272 / 640;
+  ctx.fillStyle = "#93a3bb";
+  ctx.fillText("操舵エージェント最良経路（世代 " +
+    (frame.g + 1) + "、到達 " + steer.completed + "）", sx, sy - 10);
+  ctx.strokeStyle = "#33415e";
+  ctx.strokeRect(sx, sy, 272, 420 * scale);
+  ctx.fillStyle = "#46536e";
+  ctx.fillRect(sx + 140 * scale, sy + 206 * scale,
+    360 * scale, 20 * scale);
+  ctx.strokeStyle = "#8be9c9";
+  ctx.beginPath();
+  ctx.arc(sx + 320 * scale, sy + 48 * scale, 16 * scale,
+    0, Math.PI * 2);
+  ctx.stroke();
+  const upto = Math.min(steer.path.length - 1,
+    Math.floor(frame.s / 301 * (steer.path.length - 1)));
+  ctx.strokeStyle = "#ff8fb2";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i <= upto; i++) {
+    const x = sx + steer.path[i][0] * scale;
+    const y = sy + steer.path[i][1] * scale;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#33415e";
+  ctx.beginPath();
+  ctx.moveTo(648, 0);
+  ctx.lineTo(648, 420);
+  ctx.stroke();
+}
+
 const drawers = {
   flock: drawFlock,
   random: drawRandom,
@@ -518,6 +614,7 @@ const drawers = {
   fractal: drawFractal,
   evolution: drawEvolution,
   neural: drawNeural,
+  neuroevolution: drawNeuroevolution,
 };
 
 function tick(now) {
