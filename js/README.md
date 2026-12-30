@@ -27,16 +27,16 @@ Run the tests:
 - Arithmetic: `+ - * / /i mod min max neg abs 1+ 1- sq < <= > >=
   = /= zero? even? odd? >float >integer round truncate ceiling
   floor sgn clamp between?` and floating math `sin cos tan asin
-  acos atan atan2 sqrt exp log ^ pi 2pi e`.
+  acos atan atan2 sqrt exp log sinh cosh tanh ^ pi 2pi e`.
 - Logic: `and or not`.
 - Sequences (arrays): `length first second third fourth first2
   first3 first4 rest last butlast nth set-nth head tail append
   reverse concat empty? member? suffix 1array 2array 3array 4array
-  narray <array> <iota> sum product zip clone >array sort unclip
+  narray <array> <iota> sum product zip clone >array sort sort-by unclip
   unclip-last`.
 - Combinators: `call dip 2dip keep bi bi@ 2bi tri bi* cleave if if*
   when unless cond curry compose times map map-index 2map filter
-  each each-index any? all? reduce replicate while until`.
+  each each-index count any? all? reduce replicate while until`.
 - Types: `number? rational? integer? float? string? array?
   quotation? boolean?`.
 - Output: `. print .s nl number>string` (captured, not printed).
@@ -60,5 +60,8 @@ Known numeric divergence: an integer-valued float literal such as
 so `1.0 2.0 /` yields the exact rational `1/2` here where real
 Factor yields the float `0.5`. Scripts use `>float` after divisions
 whose result feeds drawing, so canvas-facing values are plain
-numbers. Unknown words throw `no word named: <word>`, which the
-Space shows as the error message.
+numbers. Also, `mod` here always returns a non-negative result
+for a positive divisor, where real Factor keeps the dividend's
+sign; scripts that wrap indices shift by the modulus first so
+both agree. Unknown words throw `no word named: <word>`, which
+the Space shows as the error message.

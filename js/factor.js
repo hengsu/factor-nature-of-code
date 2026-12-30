@@ -514,6 +514,7 @@ function createInterpreter() {
   f1('sin', Math.sin); f1('cos', Math.cos); f1('tan', Math.tan);
   f1('asin', Math.asin); f1('acos', Math.acos); f1('atan', Math.atan);
   f1('sqrt', Math.sqrt); f1('exp', Math.exp); f1('log', Math.log);
+  f1('sinh', Math.sinh); f1('cosh', Math.cosh); f1('tanh', Math.tanh);
   prim('atan2', () => { const x = toFloatVal(pop()), y = toFloatVal(pop()); push(Math.atan2(y, x)); });
   binop('^', (a, b) => Math.pow(toFloatVal(a), toFloatVal(b)));
   prim('pi', () => push(Math.PI));
@@ -552,11 +553,18 @@ function createInterpreter() {
     const q = pop(), s = seq(pop());
     s.forEach((elt, i) => { push(elt); push(i); execQuot(q); });
   });
+  prim('count', () => { const q = pop(), s = seq(pop()); let n = 0; for (const elt of s) { push(elt); execQuot(q); if (truthy(pop())) n++; } push(n); });
   prim('any?', () => { const q = pop(), s = seq(pop()); push(s.some((elt) => { push(elt); execQuot(q); return truthy(pop()); })); });
   prim('all?', () => { const q = pop(), s = seq(pop()); push(s.every((elt) => { push(elt); execQuot(q); return truthy(pop()); })); });
   prim('clone', () => { const v = pop(); push(Array.isArray(v) ? v.slice() : v); });
   prim('>array', () => { const v = pop(); push(Array.isArray(v) ? v.slice() : [v]); });
   prim('sort', () => { const s = seq(pop()); push(s.slice().sort((a, b) => numCmp(a, b))); });
+  prim('sort-by', () => { // ( seq quot -- seq' ), quot is ( elt -- key )
+    const q = pop(), s = seq(pop());
+    const keyed = s.map((elt) => { push(elt); execQuot(q); return [pop(), elt]; });
+    keyed.sort((a, b) => numCmp(a[0], b[0]));
+    push(keyed.map((pair) => pair[1]));
+  });
   prim('unclip', () => { const s = seq(pop()); push(s.slice(1)); push(s[0]); });
   prim('unclip-last', () => { const s = seq(pop()); push(s.slice(0, -1)); push(s[s.length - 1]); });
   prim('4array', () => { const d = pop(), c = pop(), b = pop(), a = pop(); push([a, b, c, d]); });
